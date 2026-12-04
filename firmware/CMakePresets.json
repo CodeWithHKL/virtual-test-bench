@@ -1,0 +1,26 @@
+{
+  "version": 3,
+  "configurePresets": [
+    {
+      "name": "firmware",
+      "displayName": "Firmware (Cortex-M3, QEMU mps2-an385)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/../build/firmware",
+      "toolchainFile": "${sourceDir}/../cmake/arm-none-eabi.cmake",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
+      }
+    }
+  ],
+  "buildPresets": [
+    { "name": "firmware", "configurePreset": "firmware" }
+  ],
+  "testPresets": [
+    {
+      "name": "firmware",
+      "configurePreset": "firmware",
+      "output": { "outputOnFailure": true, "verbosity": "verbose" }
+    }
+  ]
+}
