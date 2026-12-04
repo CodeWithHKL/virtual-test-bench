@@ -1,0 +1,59 @@
+{
+  "version": 6,
+  "configurePresets": [
+    {
+      "name": "host",
+      "displayName": "PC tools: Debug, AddressSanitizer + UndefinedBehaviorSanitizer",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/../build/host",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "VTB_SANITIZE": "address,undefined",
+        "VTB_WERROR": "ON"
+      }
+    },
+    {
+      "name": "host-tsan",
+      "displayName": "PC tools: Debug, ThreadSanitizer",
+      "inherits": "host",
+      "binaryDir": "${sourceDir}/../build/host-tsan",
+      "cacheVariables": {
+        "VTB_SANITIZE": "thread"
+      }
+    },
+    {
+      "name": "host-release",
+      "displayName": "PC tools: Release, no sanitizers",
+      "inherits": "host",
+      "binaryDir": "${sourceDir}/../build/host-release",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "VTB_SANITIZE": ""
+      }
+    }
+  ],
+  "buildPresets": [
+    { "name": "host", "configurePreset": "host" },
+    { "name": "host-tsan", "configurePreset": "host-tsan" },
+    { "name": "host-release", "configurePreset": "host-release" }
+  ],
+  "testPresets": [
+    {
+      "name": "host",
+      "configurePreset": "host",
+      "output": { "outputOnFailure": true }
+    },
+    {
+      "name": "host-unit",
+      "configurePreset": "host",
+      "filter": { "include": { "label": "unit" } },
+      "output": { "outputOnFailure": true }
+    },
+    {
+      "name": "host-tsan",
+      "configurePreset": "host-tsan",
+      "filter": { "include": { "label": "unit" } },
+      "output": { "outputOnFailure": true }
+    }
+  ]
+}
