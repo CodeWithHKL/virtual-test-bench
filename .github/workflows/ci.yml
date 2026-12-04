@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build-and-test:
+    name: Firmware, PC tools, and the firmware tested in QEMU
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            gcc-arm-none-eabi libnewlib-arm-none-eabi binutils-arm-none-eabi \
+            qemu-system-arm cmake ninja-build g++
+
+      # Firmware boot tests, PC unit tests (ASan + UBSan, then TSan), and the
+      # smoke plan run by vtb-runner against the firmware in QEMU.
+      - name: Build and test
+        run: bash scripts/build.sh --tsan
+
+      - name: Test summary
+        if: always()
+        run: python3 scripts/report-summary.py build/host/reports/report.json >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: build/host/reports/
+
+      - name: Upload firmware
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: firmware
+          path: |
+            build/firmware/*.elf
+            build/firmware/*.bin
+            build/firmware/*.map

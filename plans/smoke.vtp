@@ -1,0 +1,158 @@
+# Smoke test for the sensor node firmware.
+#
+# Needs freshly booted firmware (boot #1), as scripts/integration-test.sh
+# provides. Order matters because the reset tests count boots and the crash
+# test ends the run. See docs/test-plans.md.
+
+plan "Sensor node smoke test"
+set response_timeout 500ms
+set retries 2
+
+# ---- Basic communication ----------------------------------------------------
+
+test "Ping echoes its payload"
+    ping "hello, sensor node"
+    expect ping.rtt_ms < 250
+
+test "Device info after power-on"
+    info
+    expect info.protocol_version == 1
+    expect info.sensor_count == 3
+    expect info.reset_reason == power_on
+    expect info.boot_count == 1
+
+test "All sensors OK and in their normal range"
+    wait_status temperature OK within 1s
+    expect temperature.value between 20 and 30
+    wait_status humidity OK within 1s
+    expect humidity.value between 45 and 65
+    wait_status supply OK within 1s
+    expect supply.value between 3.2 and 3.4
+
+# ---- Bad requests get a NACK ------------------------------------------------
+
+test "NACK: unknown message type"
+    send 0x55
+    expect reply.kind == NACK
+    expect reply.nack == UNKNOWN_TYPE
+
+test "NACK: wrong payload length"
+    send READ_SENSOR                 # sensor id missing
+    expect reply.nack == BAD_LENGTH
+
+test "NACK: invalid sensor id"
+    send READ_SENSOR 9
+    expect reply.nack == BAD_ARGUMENT
+
+# ---- Damaged frames are dropped and counted ----------------------------------
+
+test "Corrupted CRC: frame dropped and counted"
+    stats
+    save stats.rx_crc_errors as crc_errors_before
+    inject crc_error
+    expect inject.replies == 0
+    stats
+    expect stats.rx_crc_errors == crc_errors_before + 1
+
+test "Truncated frame: dropped after the inter-byte timeout"
+    stats
+    save stats.rx_timeouts as timeouts_before
+    inject truncated_frame
+    ping "still there?"
+    stats
+    expect stats.rx_timeouts == timeouts_before + 1
+
+test "Oversized length: rejected and counted"
+    stats
+    save stats.rx_len_errors as len_errors_before
+    inject length_error
+    ping "still there?"
+    stats
+    expect stats.rx_len_errors == len_errors_before + 1
+
+# ---- Sensor faults are detected by the diagnostics ----------------------------
+
+test "Stuck temperature sensor is detected"
+    fault temperature stuck
+    wait_status temperature STUCK within 3500ms
+    expect temperature.detect_ms between 1500 and 3000    # 20 samples at 100 ms
+    fault temperature none
+    wait_status temperature OK within 1500ms
+
+test "Forced 200 °C reading is flagged OUT_OF_RANGE"
+    fault temperature forced 200
+    wait_status temperature OUT_OF_RANGE within 1s
+    expect temperature.value == 200
+    fault temperature none
+    wait_status temperature OK within 1500ms
+
+test "Offline humidity sensor is reported"
+    fault humidity offline
+    wait_status humidity OFFLINE within 1s
+    fault humidity none
+    wait_status humidity OK within 1500ms
+
+test "Noisy supply (±1 V) is flagged as SPIKE"
+    fault supply noisy 1.0
+    wait_status supply SPIKE within 3s
+    fault supply none
+    wait_status supply OK within 1500ms
+
+test "Drifting temperature leaves its range"
+    fault temperature drift 40                 # +40 °C per second
+    wait_status temperature OUT_OF_RANGE within 5s
+    expect temperature.value > 125
+    fault temperature none
+    wait_status temperature OK within 1500ms
+
+# ---- Telemetry ------------------------------------------------------------------
+
+test "Telemetry stream at 100 ms"
+    stream 100ms
+    telemetry 1s
+    stream off
+    expect telemetry.count between 8 and 12
+    expect telemetry.max_gap_ms <= 200
+    expect telemetry.not_ok == 0
+    telemetry 300ms
+    expect telemetry.count == 0                # nothing after 'stream off'
+
+test "Task stacks have headroom"
+    stats
+    expect stats.stack_free_sensor >= 32
+    expect stats.stack_free_comm >= 32
+    expect stats.stack_free_supervisor >= 32
+    expect stats.rx_overflows == 0
+
+# ---- Resets and recovery -----------------------------------------------------------
+
+test "Software reset: reboots and records the reason"
+    info
+    save info.boot_count as boots_before
+    reset
+    wait_reboot within 5s
+    expect info.reset_reason == software
+    expect info.boot_count == boots_before + 1
+
+test "Hung task: the watchdog resets the chip"
+    info
+    save info.boot_count as boots_before
+    hang
+    wait_reboot within 5s
+    expect reboot.missed_polls >= 1            # it really stopped answering
+    expect reboot.time_ms between 500 and 3000
+    expect info.reset_reason == watchdog
+    expect info.boot_count == boots_before + 1
+
+test "Protocol healthy after the resets"
+    ping "back again"
+    info
+    expect info.boot_count == 3                # power-on, software reset, watchdog
+    read temperature
+    expect temperature.status == OK
+
+# ---- Must be last, since the device doesn't survive it --------------------------------
+
+test "Crash: the HardFault handler stops the device"
+    crash
+    wait_disconnect within 3s
