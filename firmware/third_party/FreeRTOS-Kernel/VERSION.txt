@@ -1,0 +1,6 @@
+FreeRTOS-Kernel V11.3.3
+https://github.com/FreeRTOS/FreeRTOS-Kernel/tree/V11.3.3
+commit 89592801dd8b73329a7583719b7e3567b50910e5
+
+Only the files needed for the GCC ARM_CM3 port are vendored here, unmodified.
+Memory is statically allocated, so no portable/MemMang heap file is used.
