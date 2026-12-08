@@ -1,5 +1,18 @@
 # Virtual Test Bench
 
+[![CI](https://github.com/CodeWithHKL/virtual-test-bench/actions/workflows/ci.yml/badge.svg)](https://github.com/CodeWithHKL/virtual-test-bench/actions/workflows/ci.yml)
+
+![C](https://img.shields.io/badge/C11-A8B9CC?logo=c&logoColor=black)
+![C++20](https://img.shields.io/badge/C%2B%2B20-00599C?logo=cplusplus&logoColor=white)
+![ARM Cortex-M3](https://img.shields.io/badge/ARM_Cortex--M3-0091BD?logo=arm&logoColor=white)
+![FreeRTOS](https://img.shields.io/badge/FreeRTOS-V11.3-2E7D32)
+![QEMU](https://img.shields.io/badge/QEMU-mps2--an385-FF6600?logo=qemu&logoColor=white)
+![CMake](https://img.shields.io/badge/CMake-064F8C?logo=cmake&logoColor=white)
+![GoogleTest](https://img.shields.io/badge/GoogleTest-4285F4?logo=google&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white)
+![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-2088FF?logo=githubactions&logoColor=white)
+![Linux](https://img.shields.io/badge/Linux%20%2F%20WSL-FCC624?logo=linux&logoColor=black)
+
 FreeRTOS firmware for an ARM Cortex-M3 sensor node running on an emulated board (QEMU), plus a C++20 test runner that tests it over a binary protocol. It covers fault injection, limit checks, watchdog recovery and crash handling, and writes HTML, JSON and JUnit reports. No hardware is needed. Every commit builds the firmware, boots it in the emulator and runs the full test plan in CI.
 
 ```
